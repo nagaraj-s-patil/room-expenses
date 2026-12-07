@@ -525,7 +525,10 @@
     ctx.mount(h('div', {}, page('Admin', 'Only admins see this page.'),
       h('div', { class: 'section-title' }, h('h2', {}, 'People')), h('div', { class: 'people' }, people), h('div', { style: 'margin-top:12px' }, addPerson),
       h('div', { class: 'section-title' }, h('h2', {}, 'Expense items')), h('div', { class: 'card' }, items, addItem),
-      h('div', { class: 'section-title' }, h('h2', {}, 'Settings')), settings));
+      h('div', { class: 'section-title' }, h('h2', {}, 'Settings')), settings,
+      h('div', { class: 'section-title' }, h('h2', {}, 'Backup')),
+      h('div', { class: 'card' }, h('p', { style: 'margin-top:0' }, 'Download a full copy of all data. Do this every week and keep the file somewhere safe (for example Google Drive). It contains everyone’s hashed passwords, so do not share it.'),
+        h('a', { class: 'btn primary', href: '/api/admin/backup', download: '' }, '⬇ Download backup'))));
   }
 
   // ---------------------------------------------------------------- Account

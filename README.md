@@ -24,17 +24,21 @@ ADMIN_EMAIL=you@example.com ADMIN_NAME=Nagaraj npm start
 
 The first start creates the admin account and prints a temporary password once. Open <http://localhost:3000>, sign in, choose a new password, then add people in **Admin**.
 
-## Put it online (so everyone can use it)
+## Put it online (no laptop needed)
 
-GitHub stores the code. It cannot run this server for you (GitHub Pages only hosts static sites). Pick one:
+GitHub stores the code. It cannot run this server (GitHub Pages only hosts static sites), so connect the repo to a host that runs Docker **and keeps a permanent disk**. Without a permanent disk the database is erased on every restart.
 
-| Option | Notes |
-|---|---|
-| **Docker on any VPS, home PC or Raspberry Pi** | `cp .env.example .env`, edit it, `docker compose up -d`. Put Caddy or Cloudflare Tunnel in front for HTTPS. |
-| **Render** (`render.yaml` included) | Needs a plan with a **persistent disk**. Without one, the database is erased on every restart. Check current pricing. |
-| **Any host that runs Docker + a volume** | Mount a volume at `/data`. |
+**Easiest: Render** (about $7/month for the web service plus $0.25 per GB per month for the disk; check [render.com/pricing](https://render.com/pricing) before paying). Everything is done in a browser:
 
-**Always** serve it over HTTPS and set `TRUST_PROXY=1` (or `COOKIE_SECURE=1`).
+1. Sign up at render.com with GitHub and allow access to this repository.
+2. **New → Blueprint**, choose this repo (it reads `render.yaml`).
+3. Fill `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`, add a card, **Apply**.
+4. Open the `https://...onrender.com` address, sign in, then delete `ADMIN_PASSWORD` in Render → Environment.
+5. In **Admin**, add everyone and send them the address and temporary passwords.
+
+Other options: any VPS, home PC or Raspberry Pi with `docker compose up -d` (see `docker-compose.yml`, put Caddy or Cloudflare Tunnel in front for HTTPS), or any host that runs Docker with a volume mounted at `/data`. Free tiers usually have no permanent disk; Northflank's free sandbox lists volumes but I have not tested it.
+
+The Docker image has not been built by the author's test environment; the first deploy is the real test. **Always** serve over HTTPS and keep `TRUST_PROXY=1`.
 
 ### Settings (environment variables)
 
@@ -48,11 +52,9 @@ GitHub stores the code. It cannot run this server for you (GitHub Pages only hos
 
 ### Backups
 
-```bash
-node scripts/backup.js            # writes backups/expenses-YYYYMMDD-HHMM.db, safe while running
-```
+Admin page → **Download backup** (works on a phone). Save the file to Google Drive weekly. It contains hashed passwords, so keep it private.
 
-Run it daily with cron and copy the file somewhere else. To restore, stop the app and replace the database file. **Hosting without a persistent disk plus no backups means losing your data.**
+On a server you can also run `node scripts/backup.js` (safe while running). To restore, stop the app and replace the database file. **No permanent disk and no backups means losing your data.**
 
 ## Who can do what
 
@@ -63,7 +65,7 @@ Run it daily with cron and copy the file somewhere else. To restore, stop the ap
 | Unlock another edit / delete expense | no | yes |
 | Record a payment | only ones they make or receive | any |
 | Change Paid back to Pending, delete payment | no | yes |
-| Add or disable people, items, settings | no | yes |
+| Add or disable people, items, settings; download backup | no | yes |
 | Read all expenses, balances, audit log | yes | yes |
 
 ## Tests
@@ -72,7 +74,7 @@ Run it daily with cron and copy the file somewhere else. To restore, stop the ap
 npm test
 ```
 
-26 automated tests cover the money maths (no paise lost, 300 random scenarios settle to zero), the one-time-edit rule, permissions, payments, the audit log, login limits, CSRF and CSV safety.
+27 automated tests cover the money maths (no paise lost, 300 random scenarios settle to zero), the one-time-edit rule, permissions, payments, the audit log, login limits, CSRF and CSV safety.
 
 ## Honest limits
 

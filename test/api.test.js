@@ -218,6 +218,15 @@ test('CSV export neutralises spreadsheet formulas', async () => {
   assert.match(r.body, /Expense ID,Date,Time,Item/); assert.ok(!/(^|,)=HYPERLINK/m.test(r.body)); assert.match(r.body, /'=HYPERLINK/);
 });
 
+test('backup download: admin only, real SQLite file, logged', async () => {
+  assert.equal((await vijay.get('/api/admin/backup')).status, 403);
+  assert.equal((await new Client().get('/api/admin/backup')).status, 401);
+  const r = await admin.get('/api/admin/backup');
+  assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition'), /room-expenses-backup-\d{4}-\d{2}-\d{2}\.db/);
+  assert.ok(String(r.body).startsWith('SQLite format 3'));
+  assert.ok((await admin.get('/api/audit?limit=20')).body.some(l => l.entity === 'backup' && l.action === 'Downloaded'));
+});
+
 test('login rate limit and static safety', async () => {
   const c = new Client(); let last;
   for (let i = 0; i < 9; i++) last = await c.post('/api/login', { email: 'nobody@example.com', password: 'x' });

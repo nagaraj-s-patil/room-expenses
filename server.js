@@ -3,6 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const os = require('node:os');
 const dbm = require('./lib/db');
 const auth = require('./lib/auth');
 const calc = require('./lib/calc');
@@ -424,6 +425,15 @@ function createApp(db, env = process.env) {
       if (b.resetPassword || !n.active || n.email !== u.email) auth.destroyUserSessions(db, u.id);
     });
     return { user: publicUser(getUser(u.id), true), tempPassword: temp };
+  });
+
+  // Admin-only copy of the whole database (works from a phone). Contains password hashes: keep it private.
+  route('GET', '/api/admin/backup', adminOnly, c => {
+    const tmp = path.join(os.tmpdir(), `backup-${crypto.randomUUID()}.db`);
+    let buf;
+    try { db.prepare('VACUUM INTO ?').run(tmp); buf = fs.readFileSync(tmp); } finally { fs.rmSync(tmp, { force: true }); }
+    dbm.audit(db, actorOf(c.user), 'backup', null, 'Downloaded');
+    c.raw = { type: 'application/octet-stream', body: buf, filename: `room-expenses-backup-${new Date().toISOString().slice(0, 10)}.db` };
   });
 
   route('POST', '/api/admin/items', adminOnly, c => {

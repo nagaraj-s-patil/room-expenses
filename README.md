@@ -24,21 +24,23 @@ ADMIN_EMAIL=you@example.com ADMIN_NAME=Nagaraj npm start
 
 The first start creates the admin account and prints a temporary password once. Open <http://localhost:3000>, sign in, choose a new password, then add people in **Admin**.
 
-## Put it online (no laptop needed)
+## Put it online for free (no laptop needed)
 
-GitHub stores the code. It cannot run this server (GitHub Pages only hosts static sites), so connect the repo to a host that runs Docker **and keeps a permanent disk**. Without a permanent disk the database is erased on every restart.
+GitHub stores the code but cannot run the server. Render's free web service can. It forgets its files whenever it sleeps or restarts, so the app saves the database into a **private GitHub repository** after every change (debounced, and again on shutdown) and restores it on start. If GitHub cannot be reached or the file is invalid, the app refuses to start rather than start empty.
 
-**Easiest: Render** (about $7/month for the web service plus $0.25 per GB per month for the disk; check [render.com/pricing](https://render.com/pricing) before paying). Everything is done in a browser:
+1. Create a **private** repo `room-expenses-data` with a README.
+2. GitHub → Settings → Developer settings → Fine-grained tokens: access to **only that repo**, permission **Contents: Read and write**, longest expiry.
+3. Render → New → Web Service → this repo → Language **Docker** → Instance type **Free**. Environment variables:
+   `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`, `TRUST_PROXY=1`, `GH_BACKUP_REPO=<you>/room-expenses-data`, `GH_BACKUP_TOKEN=<token>`.
+4. Open the `https://...onrender.com` address, sign in, delete `ADMIN_PASSWORD`, add people in **Admin**.
 
-1. Sign up at render.com with GitHub and allow access to this repository.
-2. **New → Blueprint**, choose this repo (it reads `render.yaml`).
-3. Fill `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`, add a card, **Apply**.
-4. Open the `https://...onrender.com` address, sign in, then delete `ADMIN_PASSWORD` in Render → Environment.
-5. In **Admin**, add everyone and send them the address and temporary passwords.
+Free-tier limits: sleeps after 15 minutes idle (about 1 minute to wake, nothing is lost); 750 free instance hours per month; when the token expires saving stops until you update `GH_BACKUP_TOKEN`; do not redeploy while people are entering expenses (two instances overlapping can overwrite each other).
 
-Other options: any VPS, home PC or Raspberry Pi with `docker compose up -d` (see `docker-compose.yml`, put Caddy or Cloudflare Tunnel in front for HTTPS), or any host that runs Docker with a volume mounted at `/data`. Free tiers usually have no permanent disk; Northflank's free sandbox lists volumes but I have not tested it.
+**Paid option** (about $7/month plus $0.25 per GB for a permanent disk, check [render.com/pricing](https://render.com/pricing)): use the Blueprint `render.yaml`, no GitHub backup needed.
 
-The Docker image has not been built by the author's test environment; the first deploy is the real test. **Always** serve over HTTPS and keep `TRUST_PROXY=1`.
+Other hosts: any VPS, home PC or Raspberry Pi with `docker compose up -d` (put Caddy or Cloudflare Tunnel in front for HTTPS).
+
+Status: the sync logic is covered by tests against a fake GitHub server and an end-to-end sleep/wipe/restore run. It has not yet been run against real Render and GitHub, and the Docker image has not been built in the author's environment. Always serve over HTTPS and keep `TRUST_PROXY=1`.
 
 ### Settings (environment variables)
 
@@ -49,6 +51,7 @@ The Docker image has not been built by the author's test environment; the first 
 | `PORT` | Default 3000. |
 | `TRUST_PROXY` | `1` behind an HTTPS proxy. |
 | `COOKIE_SECURE` | `1` to force Secure cookies. |
+| `GH_BACKUP_REPO`, `GH_BACKUP_TOKEN` | Free hosting: keep the database in this private GitHub repo (`owner/repo`). Set both or neither. Optional `GH_BACKUP_PATH` (default `expenses.db`), `GH_BACKUP_BRANCH` (default `main`). |
 
 ### Backups
 
@@ -74,7 +77,7 @@ On a server you can also run `node scripts/backup.js` (safe while running). To r
 npm test
 ```
 
-27 automated tests cover the money maths (no paise lost, 300 random scenarios settle to zero), the one-time-edit rule, permissions, payments, the audit log, login limits, CSRF and CSV safety.
+33 automated tests cover the money maths (no paise lost, 300 random scenarios settle to zero), the one-time-edit rule, permissions, payments, the audit log, login limits, CSRF and CSV safety.
 
 ## Honest limits
 

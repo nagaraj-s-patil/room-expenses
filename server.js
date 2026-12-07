@@ -8,6 +8,7 @@ const dbm = require('./lib/db');
 const auth = require('./lib/auth');
 const calc = require('./lib/calc');
 const T = require('./lib/time');
+const { createSync } = require('./lib/gh-sync');
 
 const PUBLIC = path.join(__dirname, 'public');
 const MIME = {
@@ -47,7 +48,7 @@ function bootstrapAdmin(db, env) {
   return provided ? null : pw;
 }
 
-function createApp(db, env = process.env) {
+function createApp(db, env = process.env, hooks = {}) {
   const trustProxy = env.TRUST_PROXY === '1';
   const hits = new Map();
   const hit = (key, max, windowMs) => {
@@ -543,6 +544,7 @@ function createApp(db, env = process.env) {
           if (matched.opts.admin && ctx.user.role !== 'admin') throw forbidden('Only the admin can do that.');
         }
         const out = matched.fn(ctx);
+        if (method !== 'GET' && hooks.onChange) hooks.onChange();
         const extra = ctx.cookie ? { 'Set-Cookie': ctx.cookie } : {};
         if (ctx.raw) return send(res, 200, ctx.raw.body, { 'Content-Type': ctx.raw.type, 'Content-Disposition': `attachment; filename="${ctx.raw.filename}"`, 'Cache-Control': 'no-store', ...extra });
         sendJson(res, ctx.status, out, extra);
@@ -558,16 +560,31 @@ function createApp(db, env = process.env) {
 module.exports = { createApp, bootstrapAdmin, HttpError };
 
 if (require.main === module) {
-  const env = process.env;
-  const dbFile = env.DB_FILE || path.join(__dirname, 'data', 'expenses.db');
-  fs.mkdirSync(path.dirname(dbFile), { recursive: true });
-  const db = dbm.open(dbFile);
-  let first;
-  try { first = bootstrapAdmin(db, env); } catch (e) { console.error('\n' + e.message + '\n'); process.exit(1); }
-  if (first) console.log(`\n=== FIRST START ===\nAdmin: ${String(env.ADMIN_EMAIL).toLowerCase()}\nTemporary password: ${first}\nYou will be asked to change it at first login. This is shown only once.\n===================\n`);
-  const server = http.createServer(createApp(db, env));
-  const port = Number(env.PORT) || 3000;
-  server.listen(port, '0.0.0.0', () => console.log(`Room Expenses running on port ${port}`));
-  const stop = () => { server.close(() => { try { db.close(); } catch { /* ignore */ } process.exit(0); }); setTimeout(() => process.exit(0), 5000).unref(); };
-  process.on('SIGTERM', stop); process.on('SIGINT', stop);
+  (async () => {
+    const env = process.env;
+    const dbFile = env.DB_FILE || path.join(__dirname, 'data', 'expenses.db');
+    fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+    let sync = null;
+    if (env.GH_BACKUP_REPO || env.GH_BACKUP_TOKEN) {
+      if (!env.GH_BACKUP_REPO || !env.GH_BACKUP_TOKEN) throw new Error('Set both GH_BACKUP_REPO and GH_BACKUP_TOKEN, or neither.');
+      sync = createSync({ repo: env.GH_BACKUP_REPO, token: env.GH_BACKUP_TOKEN, filePath: env.GH_BACKUP_PATH || 'expenses.db', branch: env.GH_BACKUP_BRANCH || 'main', api: env.GITHUB_API || undefined });
+      console.log('GitHub backup: ' + await sync.init(dbFile));
+    }
+    const db = dbm.open(dbFile);
+    if (sync) sync.attach(db);
+    const first = bootstrapAdmin(db, env);
+    if (first) console.log(`\n=== FIRST START ===\nAdmin: ${String(env.ADMIN_EMAIL).toLowerCase()}\nTemporary password: ${first}\nYou will be asked to change it at first login. This is shown only once.\n===================\n`);
+    if (sync) sync.changed();
+    const server = http.createServer(createApp(db, env, { onChange: sync ? sync.changed : undefined }));
+    const port = Number(env.PORT) || 3000;
+    server.listen(port, '0.0.0.0', () => console.log(`Room Expenses running on port ${port}`));
+    const stop = async () => {
+      setTimeout(() => process.exit(1), 10000).unref();
+      server.close();
+      if (sync) await sync.flush();
+      try { db.close(); } catch { /* ignore */ }
+      process.exit(0);
+    };
+    process.on('SIGTERM', stop); process.on('SIGINT', stop);
+  })().catch(e => { console.error('\n' + e.message + '\n'); process.exit(1); });
 }

@@ -1,0 +1,13 @@
+{
+  "name": "room-expenses",
+  "version": "1.0.0",
+  "description": "Shared room expense tracker with email login, admin controls, settlements and audit log",
+  "main": "server.js",
+  "private": true,
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\""
+  },
+  "dependencies": {}
+}

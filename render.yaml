@@ -1,0 +1,23 @@
+# Render Blueprint. A persistent disk is REQUIRED, otherwise the database is wiped on every deploy/restart.
+# Persistent disks need a paid instance type on Render - check current pricing before deploying.
+services:
+  - type: web
+    name: room-expenses
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DB_FILE
+        value: /data/expenses.db
+    disk:
+      name: expenses-data
+      mountPath: /data
+      sizeGB: 1

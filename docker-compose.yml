@@ -1,0 +1,17 @@
+# Run anywhere with Docker (home PC, Raspberry Pi, any VPS):
+#   1. copy .env.example to .env and fill it in
+#   2. docker compose up -d
+# Data lives in the "expenses-data" volume and survives restarts and upgrades.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment:
+      DB_FILE: /data/expenses.db
+    volumes:
+      - expenses-data:/data
+volumes:
+  expenses-data:
